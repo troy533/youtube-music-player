@@ -20,6 +20,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Install Pillow (for the app icon)
+        run: python3 -m pip install --user --break-system-packages pillow || python3 -m pip install --user pillow
+
+      - name: Generate app icon
+        run: python3 Scripts/make_icon.py Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
       - name: Generate Xcode project
         run: xcodegen generate
 
