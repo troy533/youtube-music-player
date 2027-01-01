@@ -190,13 +190,9 @@ public actor Innertube {
      * The music video's picture for [videoId], video only and muted: the sound
      * always comes from the player's own audio stream, so the clip stays in
      * step with the music, the downloads and the lock screen controls.
-     * Answers nil when the song has no video this phone can play (or when the
-     * network is off and the song is a saved one).
-     */
-    /**
-     * One path for the clip: one player call, the best video stream it answers
-     * with. Throws [Failure.noStream] when the song has no video this phone can
-     * play, so the caller can say so. No other client and no retry chain.
+     * One path: one player call, the best video stream it answers with. Throws
+     * [Failure.noStream] when the song has no video this phone can play, so the
+     * caller can say so. No other client and no retry chain.
      */
     public func videoStream(_ videoId: String) async throws -> Stream {
         guard let response = try? await postPlayer(videoId, PlayerClient.ios) else {

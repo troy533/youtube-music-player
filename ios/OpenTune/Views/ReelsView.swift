@@ -191,9 +191,9 @@ private struct ReelPage: View {
                                     .accessibilityLabel("Clip of \(song.title)")
                                     .accessibilityIdentifier("reelClip")
                                     .transition(.opacity)
-                            } else if clip.error != nil {
+                            } else if clip.clipError != nil {
                                 // The clip could not be loaded: say so plainly, do not fall back to the cover.
-                                ErrorState(message: clip.error ?? "The clip for this song could not be played.") {
+                                ErrorState(message: clip.clipError ?? "The clip for this song could not be played.") {
                                     Task { await clip.load(song) }
                                 }
                                 .frame(width: side, height: side)
@@ -342,7 +342,7 @@ private struct ReelPage: View {
 private final class ClipModel: ObservableObject {
     @Published private(set) var hasVideo = false
     /** A clear reason the clip could not be shown, so the screen says it instead of the cover. */
-    @Published private(set) var error: String?
+    @Published private(set) var clipError: String?
     let player = AVPlayer()
     private var status: AnyCancellable?
     /** The item loading now, kept until the player takes it. */
@@ -365,17 +365,17 @@ private final class ClipModel: ObservableObject {
         let id = song.videoId
         shownId = id
         shownTitle = song.title
-        error = nil
+        clipError = nil
         let stream: Innertube.Stream?
         do {
             stream = try await Innertube.shared.videoStream(id)
         } catch let failure as Innertube.Failure {
             guard !Task.isCancelled, shownId == id else { return }
-            error = "The clip for \(song.title) could not be loaded: \(failure.description)"
+            setError("The clip for \(song.title) could not be loaded: \(failure.description)")
             return
         } catch {
             guard !Task.isCancelled, shownId == id else { return }
-            error = "The clip for \(song.title) could not be loaded."
+            setError("The clip for \(song.title) could not be loaded.")
             return
         }
         guard !Task.isCancelled, shownId == id, let stream else { return }
@@ -394,11 +394,11 @@ private final class ClipModel: ObservableObject {
                     self.pending = nil
                     self.player.replaceCurrentItem(with: item)
                     self.hasVideo = true
-                    self.error = nil
+                    self.clipError = nil
                 case .failed:
                     self.pending = nil
                     self.hasVideo = false
-                    self.error = "The clip for \(self.currentTitle) could not be played. Check your connection and try again."
+                    self.clipError = "The clip for \(self.currentTitle) could not be played. Check your connection and try again."
                 default:
                     break
                 }
@@ -407,6 +407,11 @@ private final class ClipModel: ObservableObject {
 
     /** The title of the song the clip is for, for the error text. */
     private var currentTitle: String { shownTitle ?? "this song" }
+
+    /** Sets the message the screen shows when the clip cannot be loaded. */
+    private func setError(_ message: String) {
+        clipError = message
+    }
 
     /** Same play and pause as the song, and the same place when the two drift apart. */
     func sync(position: Double, playing: Bool) {
