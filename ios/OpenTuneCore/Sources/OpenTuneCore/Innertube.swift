@@ -190,23 +190,23 @@ public actor Innertube {
      * The music video's picture for [videoId], video only and muted: the sound
      * always comes from the player's own audio stream, so the clip stays in
      * step with the music, the downloads and the lock screen controls.
-     * One path: one player call, the best video stream it answers with. Throws
-     * [Failure.noStream] when the song has no video this phone can play, so the
-     * caller can say so. No other client and no retry chain.
+     * Answers nil when the song has no video this phone can play (or when the
+     * network is off and the song is a saved one).
      */
-    public func videoStream(_ videoId: String) async throws -> Stream {
-        guard let response = try? await postPlayer(videoId, PlayerClient.ios) else {
-            throw Failure.noStream
+    public func videoStream(_ videoId: String) async throws -> Stream? {
+        var firstCandidate: Stream?
+        for client in [PlayerClient.ios, .iosRecent, .androidVR, .androidVRLegacy] {
+            guard let response = try? await postPlayer(videoId, client) else { continue }
+            let status = response.o("playabilityStatus").s("status")
+            if let status, status != "OK" { continue }
+            for candidate in Self.videoCandidates(response, client: client) {
+                if firstCandidate == nil { firstCandidate = candidate }
+                if let ok = try? await verified(candidate) { return ok }
+            }
         }
-        let status = response.o("playabilityStatus").s("status")
-        guard status == nil || status == "OK" else {
-            let reason = response.o("playabilityStatus").s("reason") ?? "not playable"
-            throw Failure.unplayable(reason)
-        }
-        guard let stream = Self.videoCandidates(response, client: PlayerClient.ios).first else {
-            throw Failure.noStream
-        }
-        return stream
+        // If every candidate failed its byte-range check, still hand the first one to
+        // AVPlayer: it may play even when the range probe was refused.
+        return firstCandidate
     }
 
     /** Whether [error] is YouTube distrusting the request rather than the song being unplayable. */
