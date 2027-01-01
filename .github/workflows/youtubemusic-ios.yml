@@ -15,8 +15,8 @@ permissions:
 jobs:
   build:
     # macos-15 (arm64) jobs stay queued when its runner pool has no capacity.
-    # macos-14 is the runner that builds without waiting.
-    runs-on: macos-14
+    # macos-latest is the runner that built this app without a wait.
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - name: Checkout
