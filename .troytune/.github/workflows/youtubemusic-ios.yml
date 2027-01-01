@@ -1,0 +1,79 @@
+name: Build YouTube Music iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "ios/**"
+      - "Scripts/make_icon_ios.py"
+      - ".github/workflows/youtubemusic-ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # macos-15 (arm64) jobs stay queued when its runner pool has no capacity.
+    # macos-latest is the runner that built this app without a wait.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Newest Xcode
+        run: |
+          latest="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          echo "Using $latest"
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Install Pillow (for the app icon)
+        run: python3 -m pip install --user --break-system-packages pillow || python3 -m pip install --user pillow
+
+      - name: Generate app icon
+        run: python3 Scripts/make_icon_ios.py ios/OpenTune/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project OpenTune.xcodeproj \
+            -scheme OpenTune \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            MARKETING_VERSION="1.0.5" \
+            CURRENT_PROJECT_VERSION="6" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          APP_PATH="build/Build/Products/Release-iphoneos/OpenTune.app"
+          test -d "$APP_PATH"
+          rm -rf Payload YouTubeMusic-iOS-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry YouTubeMusic-iOS-unsigned.ipa Payload
+          ls -lh YouTubeMusic-iOS-unsigned.ipa
+          unzip -l YouTubeMusic-iOS-unsigned.ipa | head -20
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: YouTubeMusic-iOS-ipa
+          path: ios/YouTubeMusic-iOS-unsigned.ipa
+          if-no-files-found: error
