@@ -33,6 +33,9 @@ struct RootView: View {
             RoutedStack { LibraryView() }
                 .safeAreaInset(edge: .bottom) { miniSpace }
                 .tabItem { Label("Library", systemImage: "square.stack.fill") }
+            RoutedStack { WorkoutView() }
+                .safeAreaInset(edge: .bottom) { miniSpace }
+                .tabItem { Label("Workout", systemImage: "figure.run") }
         }
     }
 
